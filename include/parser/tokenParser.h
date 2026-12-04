@@ -5,6 +5,10 @@
 #include "ASTNodes/ASTContext.h"
 #include "ASTNodes/TopLevelNodes.h"
 
-ModuleNode *parseToAST(std::vector<Token> &tokens, ASTContext &ctx);
+namespace parser {
+
+ModuleNode *parseToAST(std::vector<lexer::Token> &tokens, ASTContext &ctx);
+
+} //namespace parser
 
 #endif //TOKEN_PARSER_H

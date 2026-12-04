@@ -1,82 +1,87 @@
-#include "ExprNodes.h"
+#include "ASTNodes/ExprNodes.h"
 
-unsigned endOfExpr(std::vector<Token> &tokens, unsigned pos) {
+namespace parser {
+
+unsigned endOfExpr(std::vector<lexer::Token> &tokens, unsigned pos) {
     int depth = 0;
     while (pos < tokens.size()) {
-        TokenType token = peek(tokens, pos).type;
-        if (depth == 0 && (token == EOF_TOKEN || token == SEMICOLON || token == COMMA
-                           || token == RPAREN || token == RBRACKET
-                           || token == LBRACE || token == RBRACE
-                           || token == EQ || token == NEQ
-                           || token == LT || token == LE
-                           || token == GT || token == GE)) {
+        lexer::TokenType token = peek(tokens, pos).type;
+        if (depth == 0 && (token == lexer::EOF_TOKEN || token == lexer::SEMICOLON || token == lexer::COMMA
+                           || token == lexer::RPAREN || token == lexer::RBRACKET
+                           || token == lexer::LBRACE || token == lexer::RBRACE
+                           || token == lexer::AND || token == lexer::OR || token == lexer::ARROW
+                           || token == lexer::EQ || token == lexer::NEQ
+                           || token == lexer::LT || token == lexer::LE
+                           || token == lexer::GT || token == lexer::GE
+                           || token == lexer::FUNCTION || token == lexer::FORMULA
+                           || token == lexer::USES || token == lexer::ENSURES || token == lexer::RETURNS)) {
             return pos;
         }
-        if (token == LPAREN || token == LBRACKET || token == LBRACE)
-            depth++;
-        else if (token == RPAREN || token == RBRACKET || token == RBRACE)
-            depth--;
+        if (token == lexer::LPAREN || token == lexer::LBRACKET || token == lexer::LBRACE)      depth++;
+        else if (token == lexer::RPAREN || token == lexer::RBRACKET || token == lexer::RBRACE) depth--;
         
         pos++;
     }
     return pos;
 }
 
-int findLowestOp(std::vector<Token> &tokens, unsigned pos, unsigned end) {
+int findLowestOp(std::vector<lexer::Token> &tokens, unsigned pos, unsigned end) {
     int depth = 0;
     int lastAdd = -1;
     int lastMul = -1;
 
     for (unsigned i = 0; end >= pos && i < end - pos; i++) {
-        TokenType token = peek(tokens, pos + i).type;
+        lexer::TokenType token = peek(tokens, pos + i).type;
 
-        if (token == LPAREN || token == LBRACKET || token == LBRACE) { depth++; continue; }
-        if (token == RPAREN || token == RBRACKET || token == RBRACE) { depth--; continue; }
+        if (token == lexer::LPAREN || token == lexer::LBRACKET || token == lexer::LBRACE)
+            { depth++; continue; }
+        if (token == lexer::RPAREN || token == lexer::RBRACKET || token == lexer::RBRACE)
+            { depth--; continue; }
         if (depth != 0) continue;
 
-        if (token == PLUS || token == MINUS) {
+        if (token == lexer::PLUS || token == lexer::MINUS) {
             if (i == 0) continue;
             
-            TokenType prev = peek(tokens, pos + i - 1).type;
-            if (prev == PLUS || prev == MINUS || prev == STAR || prev == SLASH ||
-                prev == LPAREN || prev == LBRACKET || prev == COMMA || 
-                prev == ASSIGN || (prev >= EQ && prev <= GE)) {
+            lexer::TokenType prev = peek(tokens, pos + i - 1).type;
+            if (prev == lexer::PLUS || prev == lexer::MINUS || prev == lexer::STAR || prev == lexer::SLASH
+                || prev == lexer::LPAREN || prev == lexer::LBRACKET || prev == lexer::COMMA
+                || prev == lexer::ASSIGN || (prev >= lexer::EQ && prev <= lexer::GE)) {
                 continue;
             }
             
             lastAdd = i;
         }
-        else if (token == STAR || token == SLASH)
+        else if (token == lexer::STAR || token == lexer::SLASH)
             lastMul = i;
     }
     if (lastAdd != -1) return lastAdd;
     return lastMul;
 }
 
-ExprNode *parseExpr(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end);
+ExprNode *parseExpr(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end);
 
-ExprNode *parseAtom(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end) {
+ExprNode *parseAtom(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end) {
     if (pos >= end) error(tokens, pos, "expected expression");
 
-    TokenType token = peek(tokens, pos).type;
+    lexer::TokenType token = peek(tokens, pos).type;
     switch (token) {
-        case NUMBER:
+        case lexer::NUMBER:
             return ctx.make<NumberNode>(tokens, pos);
 
-        case MINUS:
+        case lexer::MINUS:
             return ctx.make<UnaryOpNode>(tokens, pos, ctx);
 
-        case LPAREN: {
+        case lexer::LPAREN: {
             advance(tokens, pos);
             unsigned exprEnd = endOfExpr(tokens, pos);
             ExprNode *expr = parseExpr(tokens, pos, ctx, exprEnd);
-            expect(tokens, pos, RPAREN, ")");
+            expect(tokens, pos, lexer::RPAREN, ")");
             return expr;
         }
-        case IDENT:
-            if (pos + 1 < end && peek(tokens, pos + 1).type == LPAREN)
+        case lexer::IDENT:
+            if (pos + 1 < end && peek(tokens, pos + 1).type == lexer::LPAREN)
                 return ctx.make<CallNode>(tokens, pos, ctx);
-            if (pos + 1 < end && peek(tokens, pos + 1).type == LBRACKET)
+            if (pos + 1 < end && peek(tokens, pos + 1).type == lexer::LBRACKET)
                 return ctx.make<ArrayAccessNode>(tokens, pos, ctx);
             return ctx.make<VarNode>(tokens, pos);
 
@@ -85,7 +90,7 @@ ExprNode *parseAtom(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx, 
     }
 }
 
-ExprNode *parseExpr(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end) {
+ExprNode *parseExpr(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end) {
     int relativeOpPos = findLowestOp(tokens, pos, end);
     if (relativeOpPos == -1) return parseAtom(tokens, pos, ctx, end);
 
@@ -94,57 +99,74 @@ ExprNode *parseExpr(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx, 
 
     unsigned leftPos = pos;
     ExprNode *left = parseExpr(tokens, leftPos, ctx, opPos);
+    if (leftPos != opPos) error(tokens, leftPos, "unexpected token in expression");
 
     unsigned rightPos = opPos + 1;
     ExprNode *right = parseExpr(tokens, rightPos, ctx, end);
+    if (rightPos != end) error(tokens, rightPos, "unexpected token in expression");
 
     pos = end;
-    return ctx.make<BinOpNode>(op, left, right);
+    return ctx.make<BinOpNode>(tokens, pos, op, left, right);
 }
 
-ExprNode *ExprNode::create(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
+ExprNode *ExprNode::create(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
     unsigned end = endOfExpr(tokens, pos);
-    return parseExpr(tokens, pos, ctx, end);
+    ExprNode *expr = parseExpr(tokens, pos, ctx, end);
+    if (pos != end) error(tokens, pos, "unexpected token in expression");
+    return expr;
 }
 
-AssignableNode *AssignableNode::create(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    if (peek(tokens, pos + 1).type == LBRACKET) return ctx.make<ArrayAccessNode>(tokens, pos, ctx);
+
+AssignableNode *AssignableNode::create(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    if (peek(tokens, pos + 1).type == lexer::LBRACKET)
+        return ctx.make<ArrayAccessNode>(tokens, pos, ctx);
     return ctx.make<VarNode>(tokens, pos);
 }
 
-VarNode::VarNode(std::vector<Token> &tokens, unsigned &pos) {
-    ident = expect(tokens, pos, IDENT).value;
+VarNode::VarNode(std::vector<lexer::Token> &tokens, unsigned &pos) {
+    init(peek(tokens, pos), *this);
+    ident = expect(tokens, pos, lexer::IDENT).value;
 }
 
-ArrayAccessNode::ArrayAccessNode(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    ident = expect(tokens, pos, IDENT).value;
-    while (peek(tokens, pos).type == LBRACKET) {
+ArrayAccessNode::ArrayAccessNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    init(peek(tokens, pos), *this);
+    ident = expect(tokens, pos, lexer::IDENT).value;
+    while (peek(tokens, pos).type == lexer::LBRACKET) {
         advance(tokens, pos);
         indexes.push_back(ExprNode::create(tokens, pos, ctx));
-        expect(tokens, pos, RBRACKET);
+        expect(tokens, pos, lexer::RBRACKET);
     }
 }
 
-NumberNode::NumberNode(std::vector<Token> &tokens, unsigned &pos) {
-    value = std::stoul(expect(tokens, pos, NUMBER, "number").value);
+NumberNode::NumberNode(std::vector<lexer::Token> &tokens, unsigned &pos) {
+    init(peek(tokens, pos), *this);
+    value = std::stoul(expect(tokens, pos, lexer::NUMBER, "number").value);
+}
+BinOpNode::BinOpNode(std::vector<lexer::Token> &tokens, unsigned &pos, char op, ExprNode *left, ExprNode *right)
+                     : op(op), left(left), right(right) {
+    init(peek(tokens, pos), *this);
 }
 
-UnaryOpNode::UnaryOpNode(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
+UnaryOpNode::UnaryOpNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    init(peek(tokens, pos), *this);
     op = '-';
     advance(tokens, pos);
     operand = parseAtom(tokens, pos, ctx, endOfExpr(tokens, pos));
 }
 
-CallNode::CallNode(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    ident = expect(tokens, pos, IDENT).value;
-    expect(tokens, pos, LPAREN, "(");
+CallNode::CallNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    init(peek(tokens, pos), *this);
+    ident = expect(tokens, pos, lexer::IDENT).value;
+    expect(tokens, pos, lexer::LPAREN, "(");
 
-    if (peek(tokens, pos).type != RPAREN) {
+    if (peek(tokens, pos).type != lexer::RPAREN) {
         args.push_back(ExprNode::create(tokens, pos, ctx));
-        while (peek(tokens, pos).type == COMMA) {
+        while (peek(tokens, pos).type == lexer::COMMA) {
             advance(tokens, pos);
             args.push_back(ExprNode::create(tokens, pos, ctx));
         }
     }
-    expect(tokens, pos, RPAREN, ")");
+    expect(tokens, pos, lexer::RPAREN, ")");
 }
+
+} // namespace parser

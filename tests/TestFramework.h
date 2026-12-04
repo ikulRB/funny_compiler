@@ -3,7 +3,6 @@
 
 #include <iostream>
 #include <string>
-#include <vector>
 #include <functional>
 #include <iomanip>
 
@@ -17,26 +16,15 @@ namespace Color {
 
 class TestRunner {
 public:
-    void test(const std::string &name, std::function<void()> fn) {
+    void printHeader() {
+        std::cout << std::string(41, ' ') << "res | exp"
+                  << std::string(8, ' ') << "res | exp\n";
+    }
+
+    void addResult(bool passed) {
         total_++;
-        
-        std::string status = Color::GREEN + std::string("[ OK ]") + Color::RESET;
-        std::string errMsg = "";
-
-        try {
-            fn();
-            passed_++;
-        } catch (const std::exception &e) {
-            failed_++;
-            status = Color::RED + std::string("[FAIL]") + Color::RESET;
-            errMsg = std::string(" ") + Color::YELLOW + e.what() + Color::RESET;
-        }
-
-        // Ширина колонки для имени — 35 символов.
-        // Если имя длиннее, оно займет больше места, и текст ошибки сдвинется вправо.
-        std::cout << status << " " 
-                  << std::left << std::setw(35) << name 
-                  << errMsg << "\n";
+        if (passed) passed_++;
+        else failed_++;
     }
 
     int summary() const {
@@ -56,9 +44,5 @@ private:
     int passed_ = 0;
     int failed_ = 0;
 };
-
-inline void check(bool cond, const std::string &msg) {
-    if (!cond) throw std::runtime_error(msg);
-}
 
 #endif // TEST_FRAMEWORK_H

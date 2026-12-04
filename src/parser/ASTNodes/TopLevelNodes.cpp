@@ -1,43 +1,49 @@
-#include "TopLevelNodes.h"
+#include "ASTNodes/TopLevelNodes.h"
 
-FunctionNode::FunctionNode(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    expect(tokens, pos, FUNCTION, "function");
-    ident = expect(tokens, pos, IDENT).value;
+namespace parser {
 
-    expect(tokens, pos, LPAREN, "(");
-    while (peek(tokens, pos).type != RPAREN) {
+LocalVar::LocalVar(std::string ident, TypeNode::Type type, bool isParam, bool isReturn)
+                   : ident(ident), type(type), isParam(isParam), isReturn(isReturn) {}
+
+FunctionNode::FunctionNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    init(peek(tokens, pos), *this);
+    expect(tokens, pos, lexer::FUNCTION, "function");
+    ident = expect(tokens, pos, lexer::IDENT).value;
+
+    expect(tokens, pos, lexer::LPAREN, "(");
+    while (peek(tokens, pos).type != lexer::RPAREN) {
         params.push_back(ctx.make<ParamNode>(tokens, pos, ctx));
-        if (peek(tokens, pos).type == COMMA)
+        if (peek(tokens, pos).type == lexer::COMMA)
             advance(tokens, pos);
         else
             break;
     }
-    expect(tokens, pos, RPAREN, ")");
+    expect(tokens, pos, lexer::RPAREN, ")");
 
-    Token token = peek(tokens, pos);
-    if (token.type == REQUIRES) {
+    lexer::Token token = peek(tokens, pos);
+    if (token.type == lexer::REQUIRES) {
         advance(tokens, pos);
         requires_ = BoolExprNode::create(tokens, pos, ctx, true);
     }
 
-    expect(tokens, pos, RETURNS, "returns");
+    expect(tokens, pos, lexer::RETURNS, "returns");
     returns.push_back(ctx.make<ParamNode>(tokens, pos, ctx));
-    while (peek(tokens, pos).type == COMMA) {
+    while (peek(tokens, pos).type == lexer::COMMA) {
         advance(tokens, pos);
         returns.push_back(ctx.make<ParamNode>(tokens, pos, ctx));
     }
     
     token = peek(tokens, pos);
-    if (token.type == ENSURES) {
+    if (token.type == lexer::ENSURES) {
         advance(tokens, pos);
         ensures = BoolExprNode::create(tokens, pos, ctx, true);
     }
 
     token = peek(tokens, pos);
-    if (token.type == USES) {
+    if (token.type == lexer::USES) {
         advance(tokens, pos);
         uses.push_back(ctx.make<LocalVarNode>(tokens, pos, ctx));
-        while (peek(tokens, pos).type == COMMA) {
+        while (peek(tokens, pos).type == lexer::COMMA) {
             advance(tokens, pos);
             uses.push_back(ctx.make<LocalVarNode>(tokens, pos, ctx));
         }
@@ -46,32 +52,36 @@ FunctionNode::FunctionNode(std::vector<Token> &tokens, unsigned &pos, ASTContext
     body = StatementNode::create(tokens, pos, ctx);
 }
 
-FormulaNode::FormulaNode(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    expect(tokens, pos, FORMULA, "formula");
-    ident = expect(tokens, pos, IDENT).value;
+FormulaNode::FormulaNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    init(peek(tokens, pos), *this);
+    expect(tokens, pos, lexer::FORMULA, "formula");
+    ident = expect(tokens, pos, lexer::IDENT).value;
 
-    expect(tokens, pos, LPAREN, "(");
-    while (peek(tokens, pos).type != RPAREN) {
+    expect(tokens, pos, lexer::LPAREN, "(");
+    while (peek(tokens, pos).type != lexer::RPAREN) {
         params.push_back(ctx.make<ParamNode>(tokens, pos, ctx));
-        if (peek(tokens, pos).type == COMMA)
+        if (peek(tokens, pos).type == lexer::COMMA)
             advance(tokens, pos);
         else
             break;
     }
-    expect(tokens, pos, RPAREN, ")");
+    expect(tokens, pos, lexer::RPAREN, ")");
 
-    expect(tokens, pos, FAT_ARROW, "=>");
+    expect(tokens, pos, lexer::FAT_ARROW, "=>");
     predicate = BoolExprNode::create(tokens, pos, ctx, true);
 }
 
-ModuleNode::ModuleNode(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    while (peek(tokens, pos).type != EOF_TOKEN) {
+ModuleNode::ModuleNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    init(peek(tokens, pos), *this);
+    while (peek(tokens, pos).type != lexer::EOF_TOKEN) {
         TopLevelNode *node = nullptr;
         switch (peek(tokens, pos).type) {
-            case FUNCTION: node = ctx.make<FunctionNode>(tokens, pos, ctx); break;
-            case FORMULA:  node = ctx.make<FormulaNode>(tokens, pos, ctx);  break;
+            case lexer::FUNCTION: node = ctx.make<FunctionNode>(tokens, pos, ctx); break;
+            case lexer::FORMULA:  node = ctx.make<FormulaNode>(tokens, pos, ctx);  break;
             default:       error(tokens, pos, "expected function or formula");
         }
         nodes.push_back(node);
     }
 }
+
+} // namespace parser

@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include "lexer.h"
 
+namespace lexer {
+
 void initTokensMap() {    
     if (tokensMap.empty()) {
         for (int i = 0; i < EOF_TOKEN; i++) {
@@ -73,7 +75,7 @@ DFAState transition(DFAState state, char c) {
     }
 }
 
-std::vector<Token> tokenize(std::string text) {
+std::vector<Token> tokenize(const std::string &text) {
     initTokensMap();
 
     std::vector<Token> tokens;
@@ -191,3 +193,5 @@ std::vector<Token> tokenize(std::string text) {
     
     return tokens;
 }
+
+} // namespace lexer

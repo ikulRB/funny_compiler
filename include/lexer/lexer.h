@@ -5,6 +5,8 @@
 #include <vector>
 #include <unordered_map>
 
+namespace lexer {
+
 #define TOKEN_LIST(X) \
     /* dynamic tokens */ \
     X(IDENT,       "IDENT") \
@@ -99,6 +101,8 @@ enum DFAState {
 
 inline std::unordered_map<std::string, TokenType> tokensMap;
 
-std::vector<Token> tokenize(std::string text);
+std::vector<Token> tokenize(const std::string &text);
+
+} // namespace lexer
 
 #endif //LEXER_H

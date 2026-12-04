@@ -5,6 +5,8 @@
 #include <utility>
 #include <vector>
 
+namespace parser {
+
 struct ASTNode;
 
 class ASTContext {
@@ -12,10 +14,10 @@ public:
     ASTContext() = default;
 
     ASTContext(const ASTContext&) = delete;
-    ASTContext& operator=(const ASTContext&) = delete;
+    ASTContext &operator = (const ASTContext&) = delete;
 
     ASTContext(ASTContext&&) = default;
-    ASTContext& operator=(ASTContext&&) = default;
+    ASTContext &operator = (ASTContext&&) = default;
 
     template <typename T, typename... Args>
     T *make(Args &&...args) {
@@ -28,5 +30,7 @@ public:
 private:
     std::vector<std::unique_ptr<ASTNode>> nodes_;
 };
+
+} // namespace parser
 
 #endif  // AST_CONTEXT_H

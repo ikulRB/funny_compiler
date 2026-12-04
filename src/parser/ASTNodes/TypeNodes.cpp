@@ -1,27 +1,34 @@
-#include "TypeNodes.h"
+#include "ASTNodes/TypeNodes.h"
 
-TypeNode::TypeNode(std::vector<Token> &tokens, unsigned &pos) {
-    expect(tokens, pos, INT, "int");
+namespace parser {
 
-    if (peek(tokens, pos).type == LBRACKET) {
+TypeNode::TypeNode(std::vector<lexer::Token> &tokens, unsigned &pos) {
+    init(peek(tokens, pos), *this);
+    expect(tokens, pos, lexer::INT, "int");
+
+    if (peek(tokens, pos).type == lexer::LBRACKET) {
         advance(tokens, pos);
-        expect(tokens, pos, RBRACKET, "]");
+        expect(tokens, pos, lexer::RBRACKET, "]");
         type = ARRAY_INTEGER;
     }
     else type = INTEGER;
 }
 
-ParamNode::ParamNode(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    ident = expect(tokens, pos, IDENT).value;
-    expect(tokens, pos, COLON, ":");
+ParamNode::ParamNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    init(peek(tokens, pos), *this);
+    ident = expect(tokens, pos, lexer::IDENT).value;
+    expect(tokens, pos, lexer::COLON, ":");
     type = ctx.make<TypeNode>(tokens, pos);
 }
 
-LocalVarNode::LocalVarNode(std::vector<Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    ident = expect(tokens, pos, IDENT).value;
+LocalVarNode::LocalVarNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
+    init(peek(tokens, pos), *this);
+    ident = expect(tokens, pos, lexer::IDENT).value;
 
-    if (peek(tokens, pos).type == COLON) {
+    if (peek(tokens, pos).type == lexer::COLON) {
         advance(tokens, pos);
         type = ctx.make<TypeNode>(tokens, pos);
     }
 }
+
+} // namespace parser
