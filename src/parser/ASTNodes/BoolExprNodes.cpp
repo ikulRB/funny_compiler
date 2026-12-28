@@ -1,181 +1,212 @@
+#include <cstdint>
+#include <string>
+#include <vector>
 #include "ASTNodes/BoolExprNodes.h"
 
 namespace parser {
 
-unsigned endOfBoolExpr(std::vector<lexer::Token> &tokens, unsigned pos) {
-    int depth = 0;
-    while (pos < tokens.size()) {
-        lexer::TokenType token = peek(tokens, pos).type;
-        if (depth == 0 && (token == lexer::EOF_TOKEN || token == lexer::SEMICOLON || token == lexer::COMMA
-                           || token == lexer::RPAREN || token == lexer::RBRACKET
-                           || token == lexer::LBRACE || token == lexer::RBRACE
-                           || token == lexer::FUNCTION || token == lexer::FORMULA
-                           || token == lexer::USES || token == lexer::ENSURES || token == lexer::RETURNS)) {
-            return pos;
+size_t endOfBoolExpr(std::vector<lexer::Token> &tokens, size_t position) {
+    size_t startPosition = position;
+    int32_t depth = 0;
+    while (position < tokens.size()) {
+        lexer::TokenType tokenType = peek(tokens, position).type;
+        if (depth == 0) {
+            if (tokenType == lexer::EOF_TOKEN || tokenType == lexer::SEMICOLON ||
+                tokenType == lexer::COMMA || tokenType == lexer::RPAREN ||
+                tokenType == lexer::RBRACKET || tokenType == lexer::LBRACE ||
+                tokenType == lexer::RBRACE || tokenType == lexer::FUNCTION ||
+                tokenType == lexer::FORMULA || tokenType == lexer::USES ||
+                tokenType == lexer::ENSURES || tokenType == lexer::RETURNS ||
+                tokenType == lexer::IF || tokenType == lexer::WHILE ||
+                tokenType == lexer::ASSERT || tokenType == lexer::ASSUME) {
+                return position;
+            }
+            if (tokenType == lexer::IDENT && position > startPosition) {
+                lexer::TokenType previousType = peek(tokens, position - 1).type;
+                if (previousType == lexer::IDENT || previousType == lexer::NUMBER ||
+                    previousType == lexer::TRUE || previousType == lexer::FALSE ||
+                    previousType == lexer::RPAREN || previousType == lexer::RBRACKET) {
+                    return position;
+                }
+            }
         }
-        if      (token == lexer::LPAREN || token == lexer::LBRACKET || token == lexer::LBRACE) depth++;
-        else if (token == lexer::RPAREN || token == lexer::RBRACKET || token == lexer::RBRACE) depth--;
-        
-        pos++;
+        if (tokenType == lexer::LPAREN || tokenType == lexer::LBRACKET || tokenType == lexer::LBRACE) depth++;
+        else if (tokenType == lexer::RPAREN || tokenType == lexer::RBRACKET || tokenType == lexer::RBRACE) depth--;
+
+        position++;
     }
-    return pos;
+    return position;
 }
 
-int findLowestBoolOp(std::vector<lexer::Token> &tokens, unsigned pos, unsigned end) {
-    int depth = 0;
-    int firstImp = -1;
-    int lastOr = -1;
-    int lastAnd = -1;
+int32_t findLowestBoolOp(std::vector<lexer::Token> &tokens, size_t position, size_t end) {
+    int32_t depth = 0;
+    int32_t firstImplication = -1;
+    int32_t lastOr = -1;
+    int32_t lastAnd = -1;
 
-    for (unsigned i = 0; end >= pos && i < end - pos; i++) {
-        lexer::TokenType token = peek(tokens, pos + i).type;
+    for (size_t index = 0; end >= position && index < end - position; index++) {
+        lexer::TokenType tokenType = peek(tokens, position + index).type;
 
-        if (token == lexer::LPAREN || token == lexer::LBRACKET || token == lexer::LBRACE)
-            { depth++; continue; }
-        if (token == lexer::RPAREN || token == lexer::RBRACKET || token == lexer::RBRACE)
-            { depth--; continue; }
+        if (tokenType == lexer::LPAREN || tokenType == lexer::LBRACKET || tokenType == lexer::LBRACE) {
+            depth++;
+            continue;
+        }
+        if (tokenType == lexer::RPAREN || tokenType == lexer::RBRACKET || tokenType == lexer::RBRACE) {
+            depth--;
+            continue;
+        }
         if (depth != 0) continue;
 
-        if (token == lexer::ARROW) { if (firstImp == -1) firstImp = i; }
-        else if (token == lexer::OR)  lastOr  = i;
-        else if (token == lexer::AND) lastAnd = i;
+        if (tokenType == lexer::ARROW) {
+            if (firstImplication == -1) firstImplication = static_cast<int32_t>(index);
+        } else if (tokenType == lexer::OR) {
+            lastOr = static_cast<int32_t>(index);
+        } else if (tokenType == lexer::AND) {
+            lastAnd = static_cast<int32_t>(index);
+        }
     }
 
-    if (firstImp != -1) return firstImp;
-    if (lastOr   != -1) return lastOr;
+    if (firstImplication != -1) return firstImplication;
+    if (lastOr != -1) return lastOr;
     return lastAnd;
 }
 
-bool isArithmeticOrCompareStart(std::vector<lexer::Token> &tokens, unsigned pos, unsigned end) {
-    unsigned i = pos;
-    if (i < end && peek(tokens, i).type == lexer::IDENT) i++; // пропускаем имя функции, если есть
-    if (i >= end || peek(tokens, i).type != lexer::LPAREN) return false;
+bool isArithmeticOrCompareStart(std::vector<lexer::Token> &tokens, size_t position, size_t end) {
+    size_t index = position;
+    if (index < end && peek(tokens, index).type == lexer::IDENT) index++;
+    if (index >= end || peek(tokens, index).type != lexer::LPAREN) return false;
 
-    int depth = 0;
-    while (i < end) {
-        lexer::TokenType t = peek(tokens, i).type;
-        if (t == lexer::LPAREN) depth++;
-        else if (t == lexer::RPAREN) {
+    int32_t depth = 0;
+    while (index < end) {
+        lexer::TokenType tokenType = peek(tokens, index).type;
+        if (tokenType == lexer::LPAREN) depth++;
+        else if (tokenType == lexer::RPAREN) {
             depth--;
             if (depth == 0) {
-                i++; // переходим на токен сразу после парной ')'
+                index++;
                 break;
             }
         }
-        i++;
+        index++;
     }
-    if (i >= end) return false;
+    if (index >= end) return false;
 
-    lexer::TokenType afterParen = peek(tokens, i).type;
-    return afterParen == lexer::PLUS || afterParen == lexer::MINUS ||
-           afterParen == lexer::STAR || afterParen == lexer::SLASH ||
-           (afterParen >= lexer::EQ && afterParen <= lexer::GE);
+    lexer::TokenType afterParenType = peek(tokens, index).type;
+    return afterParenType == lexer::PLUS || afterParenType == lexer::MINUS ||
+           afterParenType == lexer::STAR || afterParenType == lexer::SLASH ||
+           (afterParenType >= lexer::EQ && afterParenType <= lexer::GE);
 }
 
-BoolExprNode *parseBoolExpr(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end, bool allowQuantifiers);
+BoolExprNode *parseBoolExpr(std::vector<lexer::Token> &tokens, size_t &position,
+                            ASTContext &context, size_t end, bool allowQuantifiers);
 
-BoolExprNode *parseBoolAtom(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end, bool allowQuantifiers) {
-    if (pos >= end) error(tokens, pos, "expected expression");
+BoolExprNode *parseBoolAtom(std::vector<lexer::Token> &tokens, size_t &position,
+                            ASTContext &context, size_t end, bool allowQuantifiers) {
+    if (position >= end) error(tokens, position, "expected expression");
 
-    lexer::TokenType token = peek(tokens, pos).type;
-    switch (token) {
+    lexer::TokenType tokenType = peek(tokens, position).type;
+    switch (tokenType) {
         case lexer::TRUE:
-            advance(tokens, pos);
-            return ctx.make<BoolNode>(tokens, pos, true);
+            advance(tokens, position);
+            return context.make<BoolNode>(tokens, position, true);
         case lexer::FALSE:
-            advance(tokens, pos);
-            return ctx.make<BoolNode>(tokens, pos, false);
+            advance(tokens, position);
+            return context.make<BoolNode>(tokens, position, false);
 
         case lexer::NOT: {
-            advance(tokens, pos);
-            BoolExprNode *operand = parseBoolAtom(tokens, pos, ctx, end, allowQuantifiers);
-            return ctx.make<LogicNode>(tokens, pos, LogicNode::NOT, operand);
+            advance(tokens, position);
+            BoolExprNode *operand = parseBoolAtom(tokens, position, context, end, allowQuantifiers);
+            return context.make<LogicNode>(tokens, position, LogicNode::NOT, operand);
         }
 
         case lexer::LPAREN: {
-            if (isArithmeticOrCompareStart(tokens, pos, end))
-                return ctx.make<ComparisonNode>(tokens, pos, ctx);
+            if (isArithmeticOrCompareStart(tokens, position, end))
+                return context.make<ComparisonNode>(tokens, position, context);
 
-            advance(tokens, pos);
-            unsigned innerEnd = endOfBoolExpr(tokens, pos);
-            BoolExprNode *expr = parseBoolExpr(tokens, pos, ctx, innerEnd, allowQuantifiers);
-            expect(tokens, pos, lexer::RPAREN, ")");
-            return expr;
+            advance(tokens, position);
+            size_t innerEnd = endOfBoolExpr(tokens, position);
+            BoolExprNode *expression = parseBoolExpr(tokens, position, context, innerEnd, allowQuantifiers);
+            expect(tokens, position, lexer::RPAREN, ")");
+            return expression;
         }
 
         case lexer::FORALL:
         case lexer::EXISTS:
-            if (allowQuantifiers) return ctx.make<QuantifierNode>(tokens, pos, ctx);
-            error(tokens, pos, "quantifier not allowed here");
+            if (allowQuantifiers) return context.make<QuantifierNode>(tokens, position, context);
+            error(tokens, position, "quantifier not allowed here");
 
         case lexer::IDENT:
-            if (!isArithmeticOrCompareStart(tokens, pos, end) &&
-                pos + 1 < end && peek(tokens, pos + 1).type == lexer::LPAREN) {
-                return ctx.make<FormulaRefNode>(tokens, pos, ctx);
+            if (!isArithmeticOrCompareStart(tokens, position, end) &&
+                position + 1 < end && peek(tokens, position + 1).type == lexer::LPAREN) {
+                return context.make<FormulaRefNode>(tokens, position, context);
             }
-            return ctx.make<ComparisonNode>(tokens, pos, ctx);
+            return context.make<ComparisonNode>(tokens, position, context);
 
         case lexer::NUMBER:
         case lexer::MINUS:
-            return ctx.make<ComparisonNode>(tokens, pos, ctx);
+            return context.make<ComparisonNode>(tokens, position, context);
 
         default:
-            error(tokens, pos, "expected boolean expression");
+            error(tokens, position, "expected boolean expression");
     }
 }
 
-BoolExprNode *parseBoolExpr(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx, unsigned end, bool allowQuantifiers) {
-    int relativeOpPos = findLowestBoolOp(tokens, pos, end);
-    if (relativeOpPos == -1) return parseBoolAtom(tokens, pos, ctx, end, allowQuantifiers);
+BoolExprNode *parseBoolExpr(std::vector<lexer::Token> &tokens, size_t &position,
+                            ASTContext &context, size_t end, bool allowQuantifiers) {
+    int32_t relativeOpPosition = findLowestBoolOp(tokens, position, end);
+    if (relativeOpPosition == -1) return parseBoolAtom(tokens, position, context, end, allowQuantifiers);
 
-    unsigned opPos = pos + relativeOpPos;
-    lexer::TokenType opType = peek(tokens, opPos).type;
+    size_t opPosition = position + static_cast<size_t>(relativeOpPosition);
+    lexer::TokenType opType = peek(tokens, opPosition).type;
 
-    unsigned leftPos = pos;
-    BoolExprNode *left = parseBoolExpr(tokens, leftPos, ctx, opPos, allowQuantifiers);
-    if (leftPos != opPos) error(tokens, leftPos, "unexpected token in boolean expression");
+    size_t leftPosition = position;
+    BoolExprNode *left = parseBoolExpr(tokens, leftPosition, context, opPosition, allowQuantifiers);
+    if (leftPosition != opPosition) error(tokens, leftPosition, "unexpected token in boolean expression");
 
-    unsigned rightPos = opPos + 1;
-    BoolExprNode *right = parseBoolExpr(tokens, rightPos, ctx, end, allowQuantifiers);
-    if (rightPos != end) error(tokens, rightPos, "unexpected token in boolean expression");
+    size_t rightPosition = opPosition + 1;
+    BoolExprNode *right = parseBoolExpr(tokens, rightPosition, context, end, allowQuantifiers);
+    if (rightPosition != end) error(tokens, rightPosition, "unexpected token in boolean expression");
 
-    pos = end;
-    
+    position = end;
+
     switch (opType) {
-        case lexer::ARROW: return ctx.make<LogicNode>(tokens, pos, LogicNode::IMPLICATION, left, right);
-        case lexer::AND:   return ctx.make<LogicNode>(tokens, pos, LogicNode::AND, left, right);
-        case lexer::OR:    return ctx.make<LogicNode>(tokens, pos, LogicNode::OR, left, right);
-        default:           error(tokens, pos, "unexpected operator");
+        case lexer::ARROW: return context.make<LogicNode>(tokens, position, LogicNode::IMPLICATION, left, right);
+        case lexer::AND:   return context.make<LogicNode>(tokens, position, LogicNode::AND, left, right);
+        case lexer::OR:    return context.make<LogicNode>(tokens, position, LogicNode::OR, left, right);
+        default:           error(tokens, position, "unexpected operator");
     }
 }
 
-BoolExprNode *BoolExprNode::create(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx, bool allowQuantifiers) {
-    unsigned end = endOfBoolExpr(tokens, pos);
-    BoolExprNode *expr = parseBoolExpr(tokens, pos, ctx, end, allowQuantifiers);
-    if (pos != end) error(tokens, pos, "unexpected token in boolean expression");
-    return expr;
+BoolExprNode *BoolExprNode::create(std::vector<lexer::Token> &tokens, size_t &position,
+                                   ASTContext &context, bool allowQuantifiers) {
+    size_t end = endOfBoolExpr(tokens, position);
+    BoolExprNode *expression = parseBoolExpr(tokens, position, context, end, allowQuantifiers);
+    if (position != end) error(tokens, position, "unexpected token in boolean expression");
+    return expression;
 }
 
-BoolNode::BoolNode(std::vector<lexer::Token> &tokens, unsigned &pos, bool value) : value(value) {
-    init(peek(tokens, pos), *this);
+BoolNode::BoolNode(std::vector<lexer::Token> &tokens, size_t &position, bool value) : value(value) {
+    init(peek(tokens, position), *this);
 }
 
-LogicNode::LogicNode(std::vector<lexer::Token> &tokens, unsigned &pos, LogicOperator op, BoolExprNode *operand) : op(op) {
-    init(peek(tokens, pos), *this);
+LogicNode::LogicNode(std::vector<lexer::Token> &tokens, size_t &position,
+                     LogicOperator op, BoolExprNode *operand) : op(op) {
+    init(peek(tokens, position), *this);
     operands.push_back(operand);
 }
 
-LogicNode::LogicNode(std::vector<lexer::Token> &tokens, unsigned &pos, LogicOperator op, BoolExprNode *left, BoolExprNode *right) : op(op) {
-    init(peek(tokens, pos), *this);
+LogicNode::LogicNode(std::vector<lexer::Token> &tokens, size_t &position,
+                     LogicOperator op, BoolExprNode *left, BoolExprNode *right) : op(op) {
+    init(peek(tokens, position), *this);
     operands.push_back(left);
     operands.push_back(right);
 }
 
-ComparisonNode::ComparisonNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    init(peek(tokens, pos), *this);
-    left = ExprNode::create(tokens, pos, ctx);
+ComparisonNode::ComparisonNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context) {
+    init(peek(tokens, position), *this);
+    left = ExprNode::create(tokens, position, context);
 
-    lexer::Token token = peek(tokens, pos);
+    lexer::Token token = peek(tokens, position);
     switch (token.type) {
         case lexer::TokenType::EQ:  op = CompareOperator::EQ;  break;
         case lexer::TokenType::NEQ: op = CompareOperator::NEQ; break;
@@ -185,44 +216,44 @@ ComparisonNode::ComparisonNode(std::vector<lexer::Token> &tokens, unsigned &pos,
         case lexer::TokenType::GE:  op = CompareOperator::GE;  break;
 
         default:
-            error(tokens, pos, "expected comparasion operator");
+            error(tokens, position, "expected comparasion operator");
     }
-    advance(tokens, pos);
-    right = ExprNode::create(tokens, pos, ctx);
+    advance(tokens, position);
+    right = ExprNode::create(tokens, position, context);
 }
 
-QuantifierNode::QuantifierNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    init(peek(tokens, pos), *this);
-    lexer::Token token = peek(tokens, pos);
+QuantifierNode::QuantifierNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context) {
+    init(peek(tokens, position), *this);
+    lexer::Token token = peek(tokens, position);
     switch (token.type) {
         case lexer::TokenType::FORALL: quantifier = Quantifier::FORALL; break;
         case lexer::TokenType::EXISTS: quantifier = Quantifier::EXISTS; break;
 
         default:
-            error(tokens, pos, "expected quantifier");
+            error(tokens, position, "expected quantifier");
     }
-    advance(tokens, pos);
+    advance(tokens, position);
 
-    expect(tokens, pos, lexer::LPAREN, "(");
-    var = ctx.make<ParamNode>(tokens, pos, ctx);
-    expect(tokens, pos, lexer::PIPE, "|");
-    predicate = BoolExprNode::create(tokens, pos, ctx, true);
-    expect(tokens, pos, lexer::RPAREN, ")");
+    expect(tokens, position, lexer::LPAREN, "(");
+    variable = context.make<ParamNode>(tokens, position, context);
+    expect(tokens, position, lexer::PIPE, "|");
+    predicate = BoolExprNode::create(tokens, position, context, true);
+    expect(tokens, position, lexer::RPAREN, ")");
 }
 
-FormulaRefNode::FormulaRefNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    init(peek(tokens, pos), *this);
-    ident = expect(tokens, pos, lexer::IDENT).value;
-    expect(tokens, pos, lexer::LPAREN, "(");
+FormulaRefNode::FormulaRefNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context) {
+    init(peek(tokens, position), *this);
+    ident = expect(tokens, position, lexer::IDENT).value;
+    expect(tokens, position, lexer::LPAREN, "(");
 
-    if (peek(tokens, pos).type != lexer::RPAREN) {
-        args.push_back(ExprNode::create(tokens, pos, ctx));
-        while (peek(tokens, pos).type == lexer::COMMA) {
-            advance(tokens, pos);
-            args.push_back(ExprNode::create(tokens, pos, ctx));
+    if (peek(tokens, position).type != lexer::RPAREN) {
+        args.push_back(ExprNode::create(tokens, position, context));
+        while (peek(tokens, position).type == lexer::COMMA) {
+            advance(tokens, position);
+            args.push_back(ExprNode::create(tokens, position, context));
         }
     }
-    expect(tokens, pos, lexer::RPAREN, ")");
+    expect(tokens, position, lexer::RPAREN, ")");
 }
 
 } // namespace parser

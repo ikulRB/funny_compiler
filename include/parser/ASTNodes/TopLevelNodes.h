@@ -1,6 +1,7 @@
 #ifndef TOP_LEVEL_NODES_H
 #define TOP_LEVEL_NODES_H
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <utility>
@@ -19,12 +20,13 @@ struct TopLevelNode : ASTNode { virtual ~TopLevelNode() = default; };
 struct LocalVar {
     std::string ident;
     TypeNode::Type type;
+    uint32_t dims;
     bool isParam;
     bool isReturn;
 
-    LocalVar(std::string ident, TypeNode::Type type, bool isParam, bool isReturn);
+    LocalVar(std::string ident, TypeNode::Type type, uint32_t dims, bool isParam, bool isReturn);
 
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE(LocalVar, ident, type, isParam, isReturn)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE(LocalVar, ident, type, dims, isParam, isReturn)
 };
 
 struct FunctionNode : TopLevelNode {
@@ -37,11 +39,12 @@ struct FunctionNode : TopLevelNode {
     StatementNode *body = nullptr;
 
     std::vector<TypeNode::Type> returnTypes;
+    std::vector<uint32_t> returnDims;
     std::vector<LocalVar> localTable;
 
-    FunctionNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    FunctionNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
-    SERIALIZE(TopLevelNode, FunctionNode, ident, params, requires_, returns, ensures, uses, body, returnTypes, localTable);
+    SERIALIZE(TopLevelNode, FunctionNode, ident, params, requires_, returns, ensures, uses, body, returnTypes, returnDims, localTable);
 };
 
 struct FormulaNode : TopLevelNode {
@@ -51,7 +54,7 @@ struct FormulaNode : TopLevelNode {
 
     std::vector<LocalVar> localTable;
 
-    FormulaNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    FormulaNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
     SERIALIZE(TopLevelNode, FormulaNode, ident, params, predicate, localTable)
 };
@@ -59,11 +62,11 @@ struct FormulaNode : TopLevelNode {
 struct ModuleNode : ASTNode {
     std::vector<TopLevelNode*> nodes;
 
-    ModuleNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    ModuleNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
     SERIALIZE(ASTNode, ModuleNode, nodes)
 };
 
 } // namespace parser
 
-#endif //TOP_LEVEL_NODES_H
+#endif // TOP_LEVEL_NODES_H

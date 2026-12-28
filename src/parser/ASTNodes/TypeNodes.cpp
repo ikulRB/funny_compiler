@@ -2,32 +2,47 @@
 
 namespace parser {
 
-TypeNode::TypeNode(std::vector<lexer::Token> &tokens, unsigned &pos) {
-    init(peek(tokens, pos), *this);
-    expect(tokens, pos, lexer::INT, "int");
+TypeNode::TypeNode(std::vector<lexer::Token> &tokens, size_t &position) {
+    init(peek(tokens, position), *this);
 
-    if (peek(tokens, pos).type == lexer::LBRACKET) {
-        advance(tokens, pos);
-        expect(tokens, pos, lexer::RBRACKET, "]");
-        type = ARRAY_INTEGER;
+    if (peek(tokens, position).type == lexer::BOOL) {
+        advance(tokens, position);
+        type = BOOL;
+        dims = 0;
+        if (peek(tokens, position).type == lexer::LBRACKET) {
+            advance(tokens, position);
+            expect(tokens, position, lexer::RBRACKET, "]");
+            type = ARRAY_INTEGER;
+            dims = 1;
+        }
+        return;
     }
-    else type = INTEGER;
+
+    expect(tokens, position, lexer::INT, "int");
+    type = INTEGER;
+    dims = 0;
+    while (peek(tokens, position).type == lexer::LBRACKET) {
+        advance(tokens, position);
+        expect(tokens, position, lexer::RBRACKET, "]");
+        dims++;
+    }
+    if (dims > 0) type = ARRAY_INTEGER;
 }
 
-ParamNode::ParamNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    init(peek(tokens, pos), *this);
-    ident = expect(tokens, pos, lexer::IDENT).value;
-    expect(tokens, pos, lexer::COLON, ":");
-    type = ctx.make<TypeNode>(tokens, pos);
+ParamNode::ParamNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context) {
+    init(peek(tokens, position), *this);
+    ident = expect(tokens, position, lexer::IDENT).value;
+    expect(tokens, position, lexer::COLON, ":");
+    type = context.make<TypeNode>(tokens, position);
 }
 
-LocalVarNode::LocalVarNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx) {
-    init(peek(tokens, pos), *this);
-    ident = expect(tokens, pos, lexer::IDENT).value;
+LocalVarNode::LocalVarNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context) {
+    init(peek(tokens, position), *this);
+    ident = expect(tokens, position, lexer::IDENT).value;
 
-    if (peek(tokens, pos).type == lexer::COLON) {
-        advance(tokens, pos);
-        type = ctx.make<TypeNode>(tokens, pos);
+    if (peek(tokens, position).type == lexer::COLON) {
+        advance(tokens, position);
+        type = context.make<TypeNode>(tokens, position);
     }
 }
 

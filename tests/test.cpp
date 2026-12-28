@@ -10,18 +10,9 @@
 #include "../include/lexer/lexer.h"
 #include "../include/parser/tokenParser.h"
 #include "../include/semantic_analyzer/analyzer.h"
+#include "../include/semantic_analyzer/diagnostics.h"
 
 using json = nlohmann::json;
-
-void saveASTDump(const parser::ModuleNode *mod, int testNumber, std::string title) {
-    if (!mod) return;
-    std::filesystem::create_directories("tests/gen/" + title);
-    std::string numStr = (testNumber < 10 ? "0" : "") + std::to_string(testNumber);
-    std::ofstream file("tests/gen/" + title + "/test_" + numStr + ".json");
-    if (file.is_open()) {
-        file << mod->dump().dump(4);
-    }
-}
 
 void runTest(const std::string &name, const std::string &parsExpect, const std::string &semExpect,
              const std::string &source, int testNumber, TestRunner &t) {
@@ -30,27 +21,44 @@ void runTest(const std::string &name, const std::string &parsExpect, const std::
     std::string semStatus = "ERR";
     std::string errorMsg = "";
 
+    std::unordered_map<std::string, bool> flags = {
+        { "-log", true },
+        { "-warn", true },
+        { "-opt", false },
+        { "-short", true }
+    };
+
+    diag::Diagnostics::instance().shortMode = true;
+    diag::Diagnostics::instance().clear();
+
+    std::string numStr = (testNumber < 10 ? "0" : "") + std::to_string(testNumber);
+
     try {
-        std::vector<lexer::Token> tokens = lexer::tokenize(source);
+        std::vector<lexer::Token> tokens = lexer::tokenize(source, flags);
         parser::ASTContext ctx;
-        unsigned pos = 0;
-        parser::ModuleNode *mod = ctx.make<parser::ModuleNode>(tokens, pos, ctx);
-        
-        saveASTDump(mod, testNumber, "parser");
+        parser::ModuleNode *mod = parser::parseToAST(tokens, ctx, flags, "tests/gen/test_" + numStr + "/");
+        if (!mod) throw std::runtime_error("AST is empty");
+
         parsePassed = true;
         parseStatus = "OK";
 
-        semantic::checkModule(mod);
-        saveASTDump(mod, testNumber, "semantic");
+        semantic::checkModule(mod, flags, "tests/gen/test_" + numStr + "/");
         semStatus = "OK";
-    } catch (const std::exception &e) {
+    }
+    catch (const std::exception &e) {
         errorMsg = e.what();
         if (!parsePassed) {
             parseStatus = "ERR";
             semStatus = "ERR";
-        } else {
-            semStatus = "ERR";
         }
+        else semStatus = "ERR";
+    }
+    catch (const diag::AbortParse &) {
+        parseStatus = "ERR";
+        semStatus = "ERR";
+    }
+    catch (const diag::AbortNode &) {
+        semStatus = "ERR";
     }
 
     bool overallPassed = (parseStatus == parsExpect) && (semStatus == semExpect);

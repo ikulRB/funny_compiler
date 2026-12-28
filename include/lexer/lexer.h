@@ -1,6 +1,7 @@
 #ifndef LEXER_H
 #define LEXER_H
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -13,6 +14,7 @@ namespace lexer {
     X(NUMBER,      "NUMBER") \
     /* keywords - types */ \
     X(INT,         "int") \
+    X(BOOL,        "bool") \
     /* keywords - functional words */ \
     X(FUNCTION,    "function") \
     X(FORMULA,     "formula") \
@@ -80,9 +82,10 @@ inline const std::string TokenTypeNames[] = {
 };
 
 typedef struct Token {
-    TokenType type;
+    TokenType   type;
     std::string value;
-    unsigned line, column;
+    uint32_t    line;
+    uint32_t    column;
 } Token;
 
 enum DFAState {
@@ -101,8 +104,9 @@ enum DFAState {
 
 inline std::unordered_map<std::string, TokenType> tokensMap;
 
-std::vector<Token> tokenize(const std::string &text);
+std::vector<Token> tokenize(const std::string &text,
+                            const std::unordered_map<std::string, bool> &flags);
 
 } // namespace lexer
 
-#endif //LEXER_H
+#endif // LEXER_H

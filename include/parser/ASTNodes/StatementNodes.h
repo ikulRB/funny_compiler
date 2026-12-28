@@ -1,6 +1,7 @@
 #ifndef STATEMENT_NODES_H
 #define STATEMENT_NODES_H
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <utility>
@@ -14,13 +15,13 @@ namespace parser {
 struct StatementNode : ASTNode {
     virtual ~StatementNode() = default;
 
-    static StatementNode *create(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    static StatementNode *create(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 };
 
 struct BlockNode : StatementNode {
     std::vector<StatementNode*> nodes;
 
-    BlockNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    BlockNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
     SERIALIZE(StatementNode, BlockNode, nodes)
 };
@@ -32,7 +33,7 @@ struct AssignNode : StatementNode {
     bool isArrayUpdate = false;
     bool isArrayCopy = false;
 
-    AssignNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    AssignNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
     SERIALIZE(StatementNode, AssignNode, target, value, isArrayUpdate, isArrayCopy)
 };
@@ -42,7 +43,7 @@ struct IfNode : StatementNode {
     StatementNode *thenNode = nullptr;
     StatementNode *elseNode = nullptr;
 
-    IfNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    IfNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
     SERIALIZE(StatementNode, IfNode, condition, thenNode, elseNode)
 };
@@ -52,7 +53,7 @@ struct WhileNode : StatementNode {
     BoolExprNode *invariant = nullptr;
     StatementNode *body = nullptr;
 
-    WhileNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    WhileNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
     SERIALIZE(StatementNode, WhileNode, condition, invariant, body)
 };
@@ -60,7 +61,7 @@ struct WhileNode : StatementNode {
 struct AssertNode : StatementNode {
     BoolExprNode *predicate = nullptr;
 
-    AssertNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    AssertNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
     SERIALIZE(StatementNode, AssertNode, predicate)
 };
@@ -68,11 +69,11 @@ struct AssertNode : StatementNode {
 struct AssumeNode : StatementNode {
     BoolExprNode *predicate = nullptr;
 
-    AssumeNode(std::vector<lexer::Token> &tokens, unsigned &pos, ASTContext &ctx);
+    AssumeNode(std::vector<lexer::Token> &tokens, size_t &position, ASTContext &context);
 
     SERIALIZE(StatementNode, AssumeNode, predicate)
 };
 
 } // namespace parser
 
-#endif //STATEMENT_NODES_H
+#endif // STATEMENT_NODES_H
